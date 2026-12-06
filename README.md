@@ -17,7 +17,7 @@ There is no build step or package installation required.
    ```
 2. Open **`road-to-270/dist/index.html`** in a modern browser.
 
-The current game is a static website with no server-side application or required API keys. For a local web server instead, run this from the repository root:
+The game runs locally in classic mode without an API key. Cloudflare deployment adds optional server-side Gemini feedback; the browser never receives the API key. For a local web server instead, run this from the repository root:
 
 ```bash
 python3 -m http.server 8000
@@ -56,7 +56,7 @@ Once nominated, compete against a fictional opposing-party candidate. Plan campa
 
 ### 5. Respond on the campaign trail
 
-Campaign actions include interactive scenarios where you write responses to voters or interviewers. The current **practice judge is rule-based, not live AI**: it looks for wording and topic signals and returns feedback that can affect in-game support and credibility.
+Campaign actions include interactive scenarios where you write responses to voters or interviewers. On Cloudflare, responses use **Gemini AI feedback** when configured and available. When Gemini reaches its free usage limit, the webpage displays a message and automatically uses the existing **rule-based practice judge** for the same response. Network errors, timeouts, blocked output, and invalid grades also fall back without interrupting play. Both judges use the same bounded campaign effects. Local static hosting uses classic mode.
 
 ## Game systems
 
@@ -82,14 +82,40 @@ Road-to-270/
 
 ## Deployment
 
-Because this is a static HTML/JavaScript project, you can deploy the contents of **`road-to-270/dist/`** to any static web host.
+Deploy the Worker and static assets together from the repository root:
+
+```bash
+npx wrangler deploy
+```
 
 - **Build command:** none
-- **Publish directory:** `road-to-270/dist`
-- **Entry point:** `index.html`
-- **Environment variables:** none required
+- **Deploy command:** `npx wrangler deploy` (the existing `--assets=./road-to-270/dist` flag also works)
+- **Worker:** `src/worker.mjs`; assets: `road-to-270/dist`
+- **Secret:** `GEMINI_API_KEY`
 
-Keep `index.html` and `game.js` together so the browser can load the game script.
+### Activate free-tier AI feedback
+
+1. In [Google AI Studio](https://aistudio.google.com/api-keys), create an API key belonging to a project **without a linked billing account**. Keep billing disabled so requests cannot become paid usage. The application cannot verify the Google project's billing status from an API key.
+2. Add the key as an encrypted secret on the `presidentialsim` Worker using the Cloudflare dashboard, or run:
+   ```bash
+   npx wrangler secret put GEMINI_API_KEY
+   ```
+3. Keep `GEMINI_FREE_TIER_ONLY="true"` in the Worker configuration. This flag records the operator's free-tier configuration; it is not a Google billing control. Missing key or flag leaves the game in classic mode.
+
+The server uses `gemini-4-hydrogen`, a model currently listed with free input/output tokens. It makes one bounded request per written answer, without search tools, paid model switching, or automatic request retries. Google's free allowance is shared across players in the Google project. A 429 response displays “Gemini’s free usage limit has been reached” and pauses AI attempts using Retry-After (at least 60 seconds); later answers can retry after that pause. A 429 may indicate a short-term rate limit rather than daily quota exhaustion. The Worker pause is per running instance; the browser pause survives page reloads within the session. Google remains the authority for project-wide quotas.
+
+Responses, the encounter prompt, and limited fictional candidate context go to Google; the candidate's name and login identity are not sent. Google may use free-tier content to improve its products. The response form discloses this before submission. Do not put keys in JavaScript, git, or chat. `.dev.vars` is ignored for local Worker secrets.
+
+For local Worker testing, create `.dev.vars` with your free-project key and run `npx wrangler dev`. Static hosting still works with automatic classic-mode fallback.
+
+## Validation
+
+```bash
+node --test tests/gemini.test.mjs
+node --check road-to-270/dist/game.js
+```
+
+Tests mock Google to cover AI success, quota exhaustion, timeouts, invalid/blocked output, input restrictions, existing scoring fallback, single action charging, and cancelled in-flight submissions. Live AI requires the secret above.
 
 ## Development
 
