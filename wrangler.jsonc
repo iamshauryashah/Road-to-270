@@ -2,6 +2,14 @@
   "name": "presidentialsim",
   "compatibility_date": "2026-11-04",
   "assets": {
-    "directory": "./road-to-270/dist"
+    "directory": "./road-to-270/dist",
+    "binding": "ASSETS",
+    "run_worker_first": [
+      "/api/*"
+    ]
+  },
+  "main": "src/worker.mjs",
+  "vars": {
+    "GEMINI_FREE_TIER_ONLY": "true"
   }
 }
