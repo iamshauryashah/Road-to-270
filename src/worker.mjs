@@ -1,3 +1,4 @@
+import { pageAccess } from './page-access.mjs';
 // Keep the API key in a Worker secret, never in the static assets.
 const MODEL = 'gemini-4-hydrogen';
 const fields = ['relevance', 'acknowledgment', 'action', 'clarity'];
@@ -13,6 +14,8 @@ export function createWorker(fetchGemini = fetch) {
   return {
     async fetch(request, env) {
       const url = new URL(request.url);
+      const denied = await pageAccess(request,env);
+      if (denied) return denied;
       if (url.pathname !== '/api/judge') return env.ASSETS.fetch(request);
       if (request.method !== 'POST') return new Response('Method not allowed', { status: 405, headers: { Allow: 'POST' } });
       if (request.headers.get('Origin') !== url.origin) return new Response('Forbidden', { status: 403 });
