@@ -4,12 +4,16 @@
   "assets": {
     "directory": "./road-to-270/dist",
     "binding": "ASSETS",
-    "run_worker_first": [
-      "/api/*"
-    ]
+    "run_worker_first": true
   },
   "main": "src/worker.mjs",
   "vars": {
     "GEMINI_FREE_TIER_ONLY": "true"
-  }
+  },
+  "services": [
+    {
+      "binding": "AUTH_SERVICE",
+      "service": "user-management"
+    }
+  ]
 }
